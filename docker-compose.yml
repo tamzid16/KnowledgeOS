@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: knowledgeos
+      POSTGRES_USER: knowledgeos
+      POSTGRES_PASSWORD: knowledgeos
+    ports: ["5432:5432"]
+    volumes: ["knowledgeos_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U knowledgeos -d knowledgeos"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://knowledgeos:knowledgeos@postgres:5432/knowledgeos
+      UPLOAD_DIR: /app/data/uploads
+      OLLAMA_BASE_URL: http://ollama:11434
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    ports: ["8000:8000"]
+    volumes: ["knowledgeos_uploads:/app/data/uploads"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: /backend
+        NEXT_PUBLIC_API_DOCS_URL: /api-docs
+        API_PROXY_TARGET: http://api:8000
+    environment:
+      NEXT_PUBLIC_API_URL: /backend
+      NEXT_PUBLIC_API_DOCS_URL: /api-docs
+      API_PROXY_TARGET: http://api:8000
+    ports: ["3000:3000"]
+    depends_on: [api]
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    ports: ["11434:11434"]
+    volumes: ["ollama_data:/root/.ollama"]
+
+volumes:
+  knowledgeos_pg:
+  knowledgeos_uploads:
+  ollama_data:

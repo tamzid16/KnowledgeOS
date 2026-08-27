@@ -1,0 +1,18 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { BookOpen, Clock3, FileText, MessageSquareText, Plus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader } from "@/components/page-header";
+import { api } from "@/lib/api";
+import type { Collection, DashboardStats } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+export default function DashboardPage() {
+    const [stats, setStats] = useState<DashboardStats | null>(null);
+    const [collections, setCollections] = useState<Collection[]>([]);
+    useEffect(() => { void Promise.all([api.dashboard(), api.collections()]).then(([s, c]) => { setStats(s); setCollections(c); }).catch(() => { }); }, []);
+    const cards = stats ? [["Total documents", stats.total_documents, FileText], ["Knowledge collections", stats.knowledge_collections, BookOpen], ["Questions asked", stats.questions_asked, MessageSquareText], ["Avg retrieval", `${stats.average_retrieval_time_ms} ms`, Clock3]] as const : [];
+    return <div className="mx-auto max-w-7xl"><PageHeader title="Overview" description="Your knowledge workspace at a glance." action={<Button asChild><Link href="/collections"><Plus className="h-4 w-4"/>New collection</Link></Button>}/><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{stats ? cards.map(([label, value, Icon]) => <Card key={label}><CardHeader className="flex-row items-center justify-between pb-2"><CardDescription className="mt-0">{label}</CardDescription><Icon className="h-4 w-4 text-[var(--muted-foreground)]"/></CardHeader><CardContent><div className="text-2xl font-semibold">{value}</div></CardContent></Card>) : Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28"/>)}</div><div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_.6fr]"><Card><CardHeader><CardTitle>Recent collections</CardTitle><CardDescription>Continue where you left off.</CardDescription></CardHeader><CardContent>{collections.length ? <div className="divide-y">{collections.slice(0, 6).map(c => <Link href={`/collections/${c.id}`} key={c.id} className="flex items-center gap-4 py-4 first:pt-1 hover:opacity-75"><div className="grid h-10 w-10 place-items-center rounded-xl bg-[var(--muted)]"><BookOpen className="h-4 w-4"/></div><div className="min-w-0 flex-1"><div className="truncate text-sm font-medium">{c.name}</div><div className="truncate text-xs text-[var(--muted-foreground)]">{c.description || "No description"}</div></div><div className="text-right text-xs text-[var(--muted-foreground)]"><div>{c.document_count} docs</div><div>{formatDate(c.updated_at)}</div></div></Link>)}</div> : <div className="rounded-xl border border-dashed p-8 text-center text-sm text-[var(--muted-foreground)]">No collections yet. Create one to start ingesting documents.</div>}</CardContent></Card><Card><CardHeader><CardTitle>Quick actions</CardTitle><CardDescription>Common workspace tasks.</CardDescription></CardHeader><CardContent className="space-y-2"><Button variant="outline" className="w-full justify-start" asChild><Link href="/documents"><FileText className="h-4 w-4"/>Upload documents</Link></Button><Button variant="outline" className="w-full justify-start" asChild><Link href="/search"><Search className="h-4 w-4"/>Semantic search</Link></Button><Button variant="outline" className="w-full justify-start" asChild><Link href="/chat"><MessageSquareText className="h-4 w-4"/>Start a conversation</Link></Button></CardContent></Card></div></div>;
+}
